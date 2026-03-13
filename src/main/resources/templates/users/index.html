@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" lang="en">
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="format-detection" content="telephone=no" />
+<meta name="keywords" content="ministry, department">
+<meta name="description" content="Ministry/Department">
+<meta name="author" content="National Informatics Center">
+	
+<head>
+  <script src="https://cdn.jsdelivr.net/npm/ol@v7.5.1/dist/ol.js"></script>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/ol@v7.5.1/ol.css" />
+  <link
+    rel="stylesheet"
+    href="https://cdn.rawgit.com/Viglino/ol-ext/master/dist/ol-ext.min.css" />
+  <script
+    type="text/javascript"
+    src="https://cdn.rawgit.com/Viglino/ol-ext/master/dist/ol-ext.min.js"></script>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC"
+    crossorigin="anonymous" />
+  <script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
+    crossorigin="anonymous"></script>
+
+  <style>
+    html,
+    body,
+    #container {
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      background-color: #f2f2f2;
+      margin: 0;
+      padding: 0;
+    }
+
+    #container {
+      position: relative;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .coords {
+      position: absolute;
+      top: 1rem;
+      left: 2.8rem;
+    }
+
+    .ol-popup table {
+      width: 400px;
+    }
+
+    .ol-popup-content>div {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+
+	<body>
+	  <div id="container">
+	    <div id="map"></div>
+	  </div>
+	</body>
+	
+	<script>
+		const API_BASE_URL = "https://wb.pmgatishakti.gov.in/mosje-api";
+	    const WMS_URL = `${API_BASE_URL}/wms`;	
+	
+		const token = '[[${tokenResponse}]]';
+
+		(async () => {
+				
+			    const INDIA_CENTER_COORDS = [81.1914, 23.2546];
+			    let map;
+
+			    const fetcher = (url) =>
+			      fetch(url, {
+			        method: "GET",
+			        headers: { Authorization: `Bearer ${token}` },
+			      });
+
+	    const tileLoader = async (imageTile, src) => {
+	      if (imageTile instanceof ol.ImageTile) {
+	        const res = await fetcher(src);
+	        if (res.status !== 200) {
+	          return;
+	        }
+	        const blob = await res.blob();
+	        const imageElement = imageTile.getImage();
+	        if (imageElement instanceof HTMLImageElement) {
+	          const imageUrl = URL.createObjectURL(blob);
+	          imageElement.onload = () => {
+	            URL.revokeObjectURL(imageUrl);
+	          };
+	          imageElement.src = imageUrl;
+	        }
+	      }
+	    };
+
+	    const LAYERS = [
+	      new ol.layer.Group({
+	        name: "Layers",
+	        openInLayerSwitcher: true,
+	        layers: [
+	          // new ol.layer.Tile({
+	          //   source: new ol.source.TileWMS({
+	          //     url: WMS_URL,
+	          //     crossOrigin: "anonymous",
+	          //     params: {
+	          //       LAYERS: "StateIndia_MultiModel",
+	          //       format_options: "dpi:180",
+	          //       version: "1.3.0",
+	          //     },
+	          //     tileLoadFunction: tileLoader,
+	          //   }),
+	          //   name: "State",
+	          //   visible: true,
+	          // }),
+	          // new ol.layer.Tile({
+	          //   source: new ol.source.TileWMS({
+	          //     url: WMS_URL,
+	          //     crossOrigin: "anonymous",
+	          //     params: {
+	          //       LAYERS: "DistrictIndia_MultiModel",
+	          //       format_options: "dpi:180",
+	          //       version: "1.3.0",
+	          //     },
+	          //     tileLoadFunction: tileLoader,
+	          //   }),
+	          //   name: "District",
+	          //   visible: false,
+	          // }),
+			  
+			  new ol.layer.Tile({
+			              source: new ol.source.TileWMS({
+			                url: WMS_URL,
+			                crossOrigin: "anonymous",
+			                params: {
+			                  LAYERS: "alimco_centers",
+			                  CQL_FILTER: "type='ALIMCO Authorized Sales And Repair Agency (AASRA)'",
+			                  format_options: "dpi:180",
+			                  version: "1.3.0",
+			                },
+			                tileLoadFunction: tileLoader,
+			              }),
+			              name: "Aasra Alimco Repair Centers",
+			              visible: false,
+			            }),
+			            new ol.layer.Tile({
+			              source: new ol.source.TileWMS({
+			                url: WMS_URL,
+			                crossOrigin: "anonymous",
+			                params: {
+			                  LAYERS: "alimco_centers",
+			                  CQL_FILTER: "type='ALIMCO Production And Marketing (AAPC And RMC)'",
+			                  format_options: "dpi:180",
+			                  version: "1.3.0",
+			                },
+			                tileLoadFunction: tileLoader,
+			              }),
+			              name: "Production/Marketing/RRC(13)",
+			              visible: false,
+			            }),
+			           
+
+			            new ol.layer.Tile({
+			              source: new ol.source.TileWMS({
+			                url: WMS_URL,
+			                crossOrigin: "anonymous",
+			                params: {
+			                  LAYERS: "alimco_centers",
+			                  CQL_FILTER: "type='Pradhanmantri Divyasha Kendra (PMDK)'",
+			                  format_options: "dpi:180",
+			                  version: "1.3.0",
+			                },
+			                tileLoadFunction: tileLoader,
+			              }),
+			              name: "Pradhanmantri Divyasha Kendra",
+			              visible: false,
+			            }),
+
+			  new ol.layer.Tile({
+			  		  		  	            source: new ol.source.TileWMS({
+			  		  		  	              url: WMS_URL,
+			  		  		  	              crossOrigin: "anonymous",
+			  		  		  	              params: {
+			  		  		  	                LAYERS: "national_trust_depwd_mosje_snac",
+			  		  		  	                format_options: "dpi:180",
+			  		  		  	                version: "1.3.0",
+			  		  		  	              },
+			  		  		  	              tileLoadFunction: tileLoader,
+			  		  		  	            }),
+			  		  		  	            name: "Nationa Trust SNAC",
+			  		  		  	            visible: false,
+			  		  		  	          }),
+			  new ol.layer.Tile({
+			  		  	            source: new ol.source.TileWMS({
+			  		  	              url: WMS_URL,
+			  		  	              crossOrigin: "anonymous",
+			  		  	              params: {
+			  		  	                LAYERS: "national_trust_depwd_mosje_ro",
+			  		  	                format_options: "dpi:180",
+			  		  	                version: "1.3.0",
+			  		  	              },
+			  		  	              tileLoadFunction: tileLoader,
+			  		  	            }),
+			  		  	            name: "National Trust RO",
+			  		  	            visible: false,
+			  		  	          }),
+			  new ol.layer.Tile({
+			  	            source: new ol.source.TileWMS({
+			  	              url: WMS_URL,
+			  	              crossOrigin: "anonymous",
+			  	              params: {
+			  	                LAYERS: "national_trust_depwd_mosje_llcdc",
+			  	                format_options: "dpi:180",
+			  	                version: "1.3.0",
+			  	              },
+			  	              tileLoadFunction: tileLoader,
+			  	            }),
+			  	            name: "National Trust LLCDC",
+			  	            visible: false,
+			  	          }),
+						  
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "aasra_alimco_repair_centers_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "ALIMCO Repair Centers",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "alimco_production_marketing_rrc_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "ALIMCO Production Marketing",
+	            visible: false,
+	          }),
+
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "braille_press_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "Braille Press DEPwD",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "national_institutes_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "National Institute",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "ccpd_scpd_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "CCPD SCPD",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "ddrc_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "DDRC",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "ddrs_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "DDRS",
+	            visible: false,
+	          }),
+	         
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "nhfdc_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "NDFDC",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "rci_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "RCI",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "ngo_depwd_mosje",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "ADIP NGO",
+	            visible: false,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "DistrictIndia",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            maxResolution: 2048,
+	            name: "District",
+	            visible: true,
+	          }),
+	          new ol.layer.Tile({
+	            source: new ol.source.TileWMS({
+	              url: WMS_URL,
+	              crossOrigin: "anonymous",
+	              params: {
+	                LAYERS: "StateIndia",
+	                format_options: "dpi:180",
+	                version: "1.3.0",
+	              },
+	              tileLoadFunction: tileLoader,
+	            }),
+	            name: "State",
+	            visible: true,
+	          }),
+	        ],
+	      }),
+	    ];
+
+	    const popup = new ol.Overlay.Popup({
+	      popupClass: "default",
+	      closeBox: true,
+	      positioning: "auto",
+	      autoPan: { animation: { duration: 250 } },
+	    });
+
+	    map = new ol.Map({
+	      layers: LAYERS,
+	      target: "map",
+	      view: new ol.View({
+	        center: ol.proj.fromLonLat(INDIA_CENTER_COORDS),
+	        zoom: 5,
+	      }),
+	      overlays: [popup],
+	    });
+
+	    const layerSwitcher = new ol.control.LayerSwitcher({ collapsed: false });
+	    map.addControl(layerSwitcher);
+
+	    // Identify layers
+
+	    const singleClickListener = async (evt) => {
+	      const clickedLayers = map.getAllLayers().filter((layer) => {
+	        if (
+	          !layer.getVisible() ||
+	          !layer.getData ||
+	          ["District", "State"].includes(layer.get("name"))
+	        ) {
+	          return false;
+	        }
+	        const rgba = layer.getData(evt.pixel);
+	        if (
+	          !(rgba instanceof Uint8ClampedArray) ||
+	          Array.from(rgba).every((v) => v === 0)
+	        ) {
+	          return false;
+	        }
+	        return true;
+	      });
+	      const layer = clickedLayers[0];
+	      if (layer instanceof ol.Tile || layer instanceof ol.layer.Layer) {
+	        const url = layer
+	          ?.getSource()
+	          ?.getFeatureInfoUrl(
+	            evt.coordinate,
+	            map.getView().getResolution(),
+	            "EPSG:3857",
+	            { INFO_FORMAT: "application/json" }
+	          );
+	        if (!url) {
+	          return;
+	        }
+	        const featureCollection = await (await fetcher(url)).json();
+	        if (featureCollection.features.length === 0) {
+	          return;
+	        }
+	        const features = new ol.format.GeoJSON().readFeatures(
+	          featureCollection
+	        );
+	        const props = featureCollection.features[0].properties;
+	        const layerName = layer.get("name");
+	        const featurePropsHtml = propsToHtml(props, layerName);
+	        if (!featurePropsHtml) return;
+	        popup.show(
+	          features[0].getGeometry().getFirstCoordinate(),
+	          featurePropsHtml
+	        );
+	      }
+	    };
+
+	    map.on("singleclick", singleClickListener);
+	  })();
+
+	  const propsToHtml = (props, layerName) => {
+	    let html = `
+	        <table class="table table-striped table-responsive">
+	          <caption class="caption-top text-center h5 bg-dark bg-gradient text-white">${layerName}</caption>
+	          <tbody>`;
+	            Object.entries(sanitizeProps(props)).forEach(([k, v]) => {
+	      html += `<tr><td>${k}</td><td>${k=="websiteadd"?`<a href="${v.startsWith('http://') || v.startsWith('https://') ? v : 'https://' + v}" target="_blank" rel="noopener noreferrer">${v}</a>`:v}</td></tr>`;
+	    });
+	    html += "</tbody></table>";
+	    return html;
+	  };
+
+	  const sanitizeProps = (properties) => {
+	    const props = { ...properties };
+	    let updatedprops = {};
+	    Object.keys(props).forEach((key) => {
+	      const val = props[key];
+	      const newKey = key.replaceAll(" ", "_");
+	      updatedprops[newKey]=val;
+	    })
+
+	    delete updatedprops["gid"];
+		delete updatedprops["objectid"];
+	    delete updatedprops["sno"];
+	    delete updatedprops["stcode11"];
+	    delete updatedprops["district_c"];
+	    delete updatedprops["census2011"];
+	    delete updatedprops["dtcode_lg"];
+	    delete updatedprops["stcode_lg"];
+	    delete updatedprops["dtcode11"];
+		delete updatedprops["join_count"];
+		delete updatedprops["target_fid"];
+		
+		
+	    Object.keys(updatedprops).forEach((key) => {
+	      const val = updatedprops[key];
+	      const newKey = key.replaceAll("_", " ");
+	      const newVal =
+	        !val ||
+	        (typeof val === "string" && val.trim().length === 0) ||
+	        val == "null" ||
+	        val == "NULL"
+	          ? "-"	
+	          : val;  
+	      delete updatedprops[key];
+	      updatedprops[newKey] = new String(newVal);
+	    });
+
+	    return updatedprops;
+	  };
+	</script>	
+	
+	
+
+</html>
